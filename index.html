@@ -138,7 +138,7 @@ function dRep(d,t,g){
  if(tc){const P=n(pc/tc*100),C=n(cc/tc*100),F=Math.max(0,100-P-C);
   h+=`<div class=mu style="margin-top:12px">Calories from macros</div><div class=bar style="display:flex;height:12px"><i style="width:${P}%;background:var(--p);border-radius:0"></i><i style="width:${C}%;background:var(--c);border-radius:0"></i><i style="width:${F}%;background:var(--f);border-radius:0"></i></div><div class=row style="margin-top:4px;font-size:12px"><span style="color:var(--p)">Protein ${P}%</span><span style="color:var(--c)">Carbs ${C}%</span><span style="color:var(--f)">Fat ${F}%</span></div>`}
  const vol=d.w.reduce((s,e)=>s+e.s*e.r*e.w,0);
- h+=`<div class=mu style="margin-top:10px">🏋️ ${d.w.length?`${d.w.length} exercise${d.w.length>1?'s':''} · ${n(vol)} kg total volume`:'No workout logged'} · 🍽️ ${cnt(d)} food item${cnt(d)==1?'':'s'}</div></div>`;
+ h+=`<div class=mu style="margin-top:10px">🏋️ ${d.w.length?`${d.w.length} exercise${d.w.length>1?'s':''} · ${n(vol)} kg total volume`:'No workout logged'} · 🍽️ ${cnt(d)} food item${cnt(d)==1?'':'s'}</div>${Object.values(d.m).flat().some(e=>!['k','p','c','f','x'].some(q=>num(e[q])))?'<button class="btn s" data-a=fixall style="margin-top:10px">✨ Auto-fill empty entries</button>':''}</div>`;
  return h;
 }
 function cal(){
@@ -213,9 +213,9 @@ ghee|900|0|0|100|0|5
 sugar|400|0|100|0|0|5
 sprouts|30|3|6|0.2|1.8|100`.split('\n').map(l=>{const a=l.split('|');return{k:a[0].split('/'),v:a.slice(1,6).map(Number),pc:+a[6]||100}});
 const NM=FD.flatMap(f=>f.k.map(x=>({n:x,f,re:new RegExp('\\b'+x+'s?\\b')}))).sort((a,b)=>b.n.length-a.n.length);
-function estimate(btn){
- const f=btn.closest('form'),txt=f.n.value.toLowerCase().replace(/\bsalad\b/g,''),tot=[0,0,0,0,0],ok=[],miss=[];
- if(!txt.trim())return;
+const KS=['k','p','c','f','x'];
+function est(t0){
+ const txt=t0.toLowerCase().replace(/\bsalad\b/g,''),tot=[0,0,0,0,0],ok=[],miss=[];
  txt.replace(/[()]/g,'+').replace(/&|,|;|\band\b|\bwith\b/g,'+').split('+').forEach(p=>{
   p=p.trim();if(!p)return;
   const hit=NM.find(x=>x.re.test(p));
@@ -225,9 +225,17 @@ function estimate(btn){
   else{m=p.match(/(\d+(?:\.\d+)?)/);g=(m?+m[1]:1)*hit.f.pc}
   hit.f.v.forEach((x,i)=>tot[i]+=x*g/100);ok.push(n(g)+'g '+hit.n);
  });
- ['k','p','c','f','x'].forEach((q,i)=>f[q].value=q=='k'?n(tot[i]):Math.round(tot[i]*10)/10);
- $('#en').textContent='Estimated from: '+(ok.join(', ')||'nothing')+(miss.length?' · Not found: '+miss.join(', '):'')+'. Approximate; please adjust if you know the exact values.';
+ return{tot,ok,miss};
 }
+const r1=(q,v)=>q=='k'?n(v):Math.round(v*10)/10;
+function fillForm(f){
+ if(!f.n.value.trim())return;
+ const r=est(f.n.value);KS.forEach((q,i)=>f[q].value=r.tot[i]?r1(q,r.tot[i]):'');
+ const en=f.querySelector('#en');
+ if(en)en.textContent=(r.ok.length?'Auto-filled from: '+r.ok.join(', '):'No known food found yet')+(r.miss.length?' · Not found: '+r.miss.join(', '):'')+'. Approximate; edit the numbers if you know them.';
+}
+const estimate=b=>fillForm(b.closest('form'));
+document.addEventListener('input',e=>{const f=e.target.form;if(e.target.name=='n'&&f&&f.dataset.f=='meal')fillForm(f)});
 // ---- shell ----
 const tabs=[['diary','📅','Diary'],['goal','🎯','Goal'],['rep','📈','Report']];
 function render(){
@@ -251,6 +259,7 @@ document.addEventListener('click',e=>{
  else if(a=='addm'){openF=openF==D.m?null:D.m;pre=editIdx=null}
  else if(a=='edm'){editIdx=+D.i;pre=getD(cur).m[D.m][editIdx];openF=D.m}
  else if(a=='est'){estimate(t);return}
+ else if(a=='fixall'){Object.values(getD(cur).m).flat().forEach(e=>{if(!KS.some(q=>num(e[q]))){const r=est(e.n||'');KS.forEach((q,i)=>e[q]=r1(q,r.tot[i]))}});save()}
  else if(a=='delm'){getD(cur).m[D.m].splice(+D.i,1);setD(cur).m[D.m].splice(0,0);save()}
  else if(a=='delw'){setD(cur).w.splice(+D.i,1);save()}
  else if(a=='rprev')rep=shift(rep,-1);else if(a=='rnext')rep=shift(rep,1);
@@ -260,7 +269,7 @@ document.addEventListener('click',e=>{
  render();
 });
 document.addEventListener('submit',e=>{
- e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));
+ e.preventDefault();const f=e.target;if(f.dataset.f=='meal'&&!KS.some(q=>num(f[q].value)))fillForm(f);const v=Object.fromEntries(new FormData(f));
  if(f.dataset.f=='meal'){const arr=setD(cur).m[f.dataset.m];if(editIdx!=null)arr[editIdx]=v;else arr.push(v);openF=null;pre=editIdx=null}
  else if(f.dataset.f=='work'){setD(cur).w.push({n:v.n,w:num(v.w),s:num(v.s),r:num(v.r)});openF=null}
  else if(f.dataset.f=='goal'){S.goal=v;tab='goal';alert('Goal saved ✅ Daily targets updated.')}
