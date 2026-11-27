@@ -67,7 +67,7 @@ let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 S=S||{goal:{},days:{}};
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const ds=d=>d.toLocaleDateString('en-CA'),TODAY=ds(new Date());
-let tab='diary',cur=TODAY,calOpen=false,calM=TODAY.slice(0,7),openF=null,rep=TODAY.slice(0,7);
+let tab='diary',cur=TODAY,calOpen=false,calM=TODAY.slice(0,7),openF=null,rep=TODAY.slice(0,7),pre=null,editIdx=null;
 const M=[['b','Breakfast','🍳'],['l','Lunch','🍛'],['s','Snacks','🍎'],['d','Dinner','🥗']];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const n=v=>Math.round(+v||0),num=v=>parseFloat(v)||0;
@@ -118,8 +118,8 @@ function vDiary(){
  for(const[m,nm,em]of M){
   const arr=d.m[m],kc=arr.reduce((s,e)=>s+num(e.k),0);
   h+=`<div class=card><div class=row><h2>${em} ${nm} <span class=mu>${n(kc)} kcal</span></h2><button class=link data-a=addm data-m=${m}>${openF==m?'Close':'+ Add'}</button></div>`;
-  arr.forEach((e,i)=>h+=`<div class=item><div><b>${esc(e.n||'Item')}</b><div class=mu>${n(e.k)} kcal · P ${n(e.p)} · C ${n(e.c)} · F ${n(e.f)} · Fib ${n(e.x)}</div></div><button class=del data-a=delm data-m=${m} data-i=${i}>✕</button></div>`);
-  if(openF==m)h+=`<form data-f=meal data-m=${m}><input name=n placeholder="Food (e.g. 2 idli + sambar)" required><div class=f6>${[['k','Kcal'],['p','Prot g'],['c','Carb g'],['f','Fat g'],['x','Fiber g']].map(([q,l])=>`<div><label>${l}</label><input name=${q} type=number step=any min=0 inputmode=decimal placeholder=0></div>`).join('')}</div><button class=btn>Add to ${nm}</button></form>`;
+  arr.forEach((e,i)=>h+=`<div class=item><div><b>${esc(e.n||'Item')}</b><div class=mu>${n(e.k)} kcal · P ${n(e.p)} · C ${n(e.c)} · F ${n(e.f)} · Fib ${n(e.x)}</div></div><span style="white-space:nowrap"><button class=del data-a=edm data-m=${m} data-i=${i}>✎</button><button class=del data-a=delm data-m=${m} data-i=${i}>✕</button></span></div>`);
+  if(openF==m)h+=`<form data-f=meal data-m=${m}><input name=n placeholder="e.g. 2 idli + 100g sambar + 1 banana" value="${esc((pre||{}).n||'')}" required><div class=f6>${[['k','Kcal'],['p','Prot g'],['c','Carb g'],['f','Fat g'],['x','Fiber g']].map(([q,l])=>`<div><label>${l}</label><input name=${q} type=number step=any min=0 inputmode=decimal placeholder=0 value="${(pre||{})[q]||''}"></div>`).join('')}</div><button type=button class="btn s" data-a=est>✨ Estimate from food name</button><div class=mu id=en></div><button class=btn>${editIdx!=null?'Update':'Add to '+nm}</button></form>`;
   h+='</div>';
  }
  h+=`<div class=card><div class=row><h2>🏋️ Workout</h2><button class=link data-a=addm data-m=w>${openF=='w'?'Close':'+ Add'}</button></div>`;
@@ -174,6 +174,60 @@ function vRep(){
  return h;
 }
 
+// ---- food estimator (approx. per 100 g, cooked where relevant) ----
+const FD=`rice/white rice|130|2.7|28|0.3|0.4|150
+brown rice|112|2.3|23|0.8|1.8|150
+roti/chapati/phulka|300|9|50|6|5|40
+chicken|165|31|0|3.6|0|100
+egg white|52|11|0.7|0.2|0|33
+egg|143|12.6|0.7|9.5|0|50
+paneer|265|18|1.2|20|0|100
+dal/lentil|105|7|18|0.5|5|150
+sambar|50|2.5|7|1.5|2|150
+curd/yogurt/yoghurt|60|3.5|4.7|3.3|0|100
+greek yogurt/greek yoghurt|59|10|3.6|0.4|0|100
+milk|60|3.2|5|3.3|0|200
+banana|89|1.1|23|0.3|2.6|118
+apple|52|0.3|14|0.2|2.4|180
+oat|389|17|66|7|10|40
+puttu|160|3|33|1.5|2|100
+green gram/cherupayar/moong|100|6|15|1.5|5|100
+cucumber|15|0.7|3.6|0.1|0.5|100
+carrot|41|0.9|10|0.2|2.8|60
+tomato|18|0.9|3.9|0.2|1.2|100
+onion|40|1.1|9|0.1|1.7|60
+veggie/weggie/vegetable/veg|50|2.5|9|0.5|3|100
+potato|77|2|17|0.1|2.2|150
+sweet potato|86|1.6|20|0.1|3|150
+bread|265|9|49|3.2|2.7|30
+idli|120|4|25|0.5|1.5|40
+dosa|168|4|30|3|1|80
+peanut butter|588|25|20|50|6|16
+almond/nut|579|21|22|50|12|1.2
+whey|380|78|6|5|0|30
+fish|130|22|0|4|0|100
+chana/chickpea|164|9|27|2.6|8|100
+rajma|127|8.7|23|0.5|6|100
+oil|884|0|0|100|0|5
+ghee|900|0|0|100|0|5
+sugar|400|0|100|0|0|5
+sprouts|30|3|6|0.2|1.8|100`.split('\n').map(l=>{const a=l.split('|');return{k:a[0].split('/'),v:a.slice(1,6).map(Number),pc:+a[6]||100}});
+const NM=FD.flatMap(f=>f.k.map(x=>({n:x,f,re:new RegExp('\\b'+x+'s?\\b')}))).sort((a,b)=>b.n.length-a.n.length);
+function estimate(btn){
+ const f=btn.closest('form'),txt=f.n.value.toLowerCase().replace(/\bsalad\b/g,''),tot=[0,0,0,0,0],ok=[],miss=[];
+ if(!txt.trim())return;
+ txt.replace(/[()]/g,'+').replace(/&|,|;|\band\b|\bwith\b/g,'+').split('+').forEach(p=>{
+  p=p.trim();if(!p)return;
+  const hit=NM.find(x=>x.re.test(p));
+  if(!hit){miss.push(p);return}
+  let g,m=p.match(/(\d+(?:\.\d+)?)\s*(kg|gms|gm|grams|gram|g|ml)\b/);
+  if(m)g=m[2]=='kg'?m[1]*1000:+m[1];
+  else{m=p.match(/(\d+(?:\.\d+)?)/);g=(m?+m[1]:1)*hit.f.pc}
+  hit.f.v.forEach((x,i)=>tot[i]+=x*g/100);ok.push(n(g)+'g '+hit.n);
+ });
+ ['k','p','c','f','x'].forEach((q,i)=>f[q].value=q=='k'?n(tot[i]):Math.round(tot[i]*10)/10);
+ $('#en').textContent='Estimated from: '+(ok.join(', ')||'nothing')+(miss.length?' · Not found: '+miss.join(', '):'')+'. Approximate; please adjust if you know the exact values.';
+}
 // ---- shell ----
 const tabs=[['diary','📅','Diary'],['goal','🎯','Goal'],['rep','📈','Report']];
 function render(){
@@ -188,13 +242,15 @@ const SUG={lose:'Mon: Full-body strength (squat, bench, row) 45 min\nTue: Brisk 
 
 document.addEventListener('click',e=>{
  const t=e.target.closest('[data-t],[data-a]');if(!t)return;
- if(t.dataset.t){tab=t.dataset.t;render();scrollTo(0,0);return}
+ if(t.dataset.t){pre=editIdx=null;tab=t.dataset.t;render();scrollTo(0,0);return}
  const a=t.dataset.a,D=t.dataset;
- const sh=m=>{const d=new Date(cur+'T00:00');d.setDate(d.getDate()+m);cur=ds(d);calM=cur.slice(0,7)};
+ const sh=m=>{pre=editIdx=null;const d=new Date(cur+'T00:00');d.setDate(d.getDate()+m);cur=ds(d);calM=cur.slice(0,7)};
  if(a=='prev')sh(-1);else if(a=='next')sh(1);else if(a=='cal')calOpen=!calOpen;
  else if(a=='cprev')calM=shift(calM,-1);else if(a=='cnext')calM=shift(calM,1);
- else if(a=='pick'){cur=D.d;calOpen=false}
- else if(a=='addm')openF=openF==D.m?null:D.m;
+ else if(a=='pick'){cur=D.d;calOpen=false;pre=editIdx=null}
+ else if(a=='addm'){openF=openF==D.m?null:D.m;pre=editIdx=null}
+ else if(a=='edm'){editIdx=+D.i;pre=getD(cur).m[D.m][editIdx];openF=D.m}
+ else if(a=='est'){estimate(t);return}
  else if(a=='delm'){getD(cur).m[D.m].splice(+D.i,1);setD(cur).m[D.m].splice(0,0);save()}
  else if(a=='delw'){setD(cur).w.splice(+D.i,1);save()}
  else if(a=='rprev')rep=shift(rep,-1);else if(a=='rnext')rep=shift(rep,1);
@@ -205,7 +261,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));
- if(f.dataset.f=='meal'){const x=setD(cur);x.m[f.dataset.m].push(v);openF=null}
+ if(f.dataset.f=='meal'){const arr=setD(cur).m[f.dataset.m];if(editIdx!=null)arr[editIdx]=v;else arr.push(v);openF=null;pre=editIdx=null}
  else if(f.dataset.f=='work'){setD(cur).w.push({n:v.n,w:num(v.w),s:num(v.s),r:num(v.r)});openF=null}
  else if(f.dataset.f=='goal'){S.goal=v;tab='goal';alert('Goal saved ✅ Daily targets updated.')}
  save();render();
