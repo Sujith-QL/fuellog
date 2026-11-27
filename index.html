@@ -119,7 +119,7 @@ function vDiary(){
   const arr=d.m[m],kc=arr.reduce((s,e)=>s+num(e.k),0);
   h+=`<div class=card><div class=row><h2>${em} ${nm} <span class=mu>${n(kc)} kcal</span></h2><button class=link data-a=addm data-m=${m}>${openF==m?'Close':'+ Add'}</button></div>`;
   arr.forEach((e,i)=>h+=`<div class=item><div><b>${esc(e.n||'Item')}</b><div class=mu>${n(e.k)} kcal · P ${n(e.p)} · C ${n(e.c)} · F ${n(e.f)} · Fib ${n(e.x)}</div></div><span style="white-space:nowrap"><button class=del data-a=edm data-m=${m} data-i=${i}>✎</button><button class=del data-a=delm data-m=${m} data-i=${i}>✕</button></span></div>`);
-  if(openF==m)h+=`<form data-f=meal data-m=${m}><input name=n placeholder="e.g. 2 idli + 100g sambar + 1 banana" value="${esc((pre||{}).n||'')}" required><div class=f6>${[['k','Kcal'],['p','Prot g'],['c','Carb g'],['f','Fat g'],['x','Fiber g']].map(([q,l])=>`<div><label>${l}</label><input name=${q} type=number step=any min=0 inputmode=decimal placeholder=0 value="${(pre||{})[q]||''}"></div>`).join('')}</div><button type=button class="btn s" data-a=est>✨ Estimate from food name</button><div class=mu id=en></div><button class=btn>${editIdx!=null?'Update':'Add to '+nm}</button></form>`;
+  if(openF==m)h+=`<form data-f=meal data-m=${m}><input name=n placeholder="Type meal: e.g. 2 idli + 100g sambar + 1 banana" value="${esc((pre||{}).n||'')}" required><div class=f6>${[['k','Kcal'],['p','Prot g'],['c','Carb g'],['f','Fat g'],['x','Fiber g']].map(([q,l])=>`<div><label>${l}</label><input name=${q} type=number step=any min=0 inputmode=decimal placeholder=0 value="${(pre||{})[q]||''}"></div>`).join('')}</div><div class=mu id=en></div><button class=btn>${editIdx!=null?'Update':'Add to '+nm}</button></form>`;
   h+='</div>';
  }
  h+=`<div class=card><div class=row><h2>🏋️ Workout</h2><button class=link data-a=addm data-m=w>${openF=='w'?'Close':'+ Add'}</button></div>`;
@@ -137,8 +137,9 @@ function dRep(d,t,g){
  const pc=t.p*4,cc=t.c*4,fc=t.f*9,tc=pc+cc+fc;
  if(tc){const P=n(pc/tc*100),C=n(cc/tc*100),F=Math.max(0,100-P-C);
   h+=`<div class=mu style="margin-top:12px">Calories from macros</div><div class=bar style="display:flex;height:12px"><i style="width:${P}%;background:var(--p);border-radius:0"></i><i style="width:${C}%;background:var(--c);border-radius:0"></i><i style="width:${F}%;background:var(--f);border-radius:0"></i></div><div class=row style="margin-top:4px;font-size:12px"><span style="color:var(--p)">Protein ${P}%</span><span style="color:var(--c)">Carbs ${C}%</span><span style="color:var(--f)">Fat ${F}%</span></div>`}
+ if(cnt(d))h+=sug(t,g,'To reach your target today, you could add:');
  const vol=d.w.reduce((s,e)=>s+e.s*e.r*e.w,0);
- h+=`<div class=mu style="margin-top:10px">🏋️ ${d.w.length?`${d.w.length} exercise${d.w.length>1?'s':''} · ${n(vol)} kg total volume`:'No workout logged'} · 🍽️ ${cnt(d)} food item${cnt(d)==1?'':'s'}</div>${Object.values(d.m).flat().some(e=>!['k','p','c','f','x'].some(q=>num(e[q])))?'<button class="btn s" data-a=fixall style="margin-top:10px">✨ Auto-fill empty entries</button>':''}</div>`;
+ h+=`<div class=mu style="margin-top:10px">🏋️ ${d.w.length?`${d.w.length} exercise${d.w.length>1?'s':''} · ${n(vol)} kg total volume`:'No workout logged'} · 🍽️ ${cnt(d)} food item${cnt(d)==1?'':'s'}</div>${sgHtml(t,g)}${Object.values(d.m).flat().some(e=>!['k','p','c','f','x'].some(q=>num(e[q])))?'<button class="btn s" data-a=fixall style="margin-top:10px">✨ Auto-fill empty entries</button>':''}</div>`;
  return h;
 }
 function cal(){
@@ -170,6 +171,7 @@ function vRep(){
  h+=`<div class=card><div class=g4><div><div class=big>${L}</div><div class=mu>Days logged</div></div><div><div class=big>${ontarget}</div><div class=mu>On calorie goal</div></div><div><div class=big>${wd}</div><div class=mu>Workouts</div></div><div><div class=big>${n(vol/1000*10)/10}</div><div class=mu>Tonnes lifted</div></div></div></div>`;
  h+=`<div class=card><h2>Daily average vs target</h2>${['k','p','c','f','x'].map(q=>`<div style="margin-bottom:8px"><div class=row><span>${lab[q]}</span><span class=mu><b style="color:var(--tx)">${n(av[q])}</b> / ${g[q]}${unit(q)}</span></div>${bar(av[q],g[q],col[q])}</div>`).join('')}</div>`;
  h+=`<div class=card><h2>Calories per day</h2><div class=chart>${rows.map((v,i)=>`<i title="Day ${i+1}: ${n(v)}" style="height:${v/mx*100}%;background:${!v?'var(--bd)':Math.abs(v/g.k-1)<=.1?'var(--ok)':'var(--warn)'}"></i>`).join('')}<div class=tl style="bottom:${g.k/mx*100}%"></div></div><p class=mu style="margin-top:6px">Green = within ±10% of ${g.k} kcal target. Dashed line = target.</p></div>`;
+ if(L)h+=`<div class=card><h2>🎯 How to hit your daily target</h2>${sug(av,g,'Based on your daily average, add per day:')}</div>`;
  h+=`<div class=card><div class=row><h2>📝 Monthly review</h2><span class=pill style="background:${a.st[1]}">${a.st[0]}</span></div>${a.o.map(x=>`<div class="note ${x[0]}">${x[1]}</div>`).join('')}<div class="note ${wd>=12?'ok':wd>=6?'warn':'bad'}">${wd} workout days this month (${(wd/dim*7).toFixed(1)}/week). ${wd>=12?'Excellent consistency.':'Aim for 3–5 sessions a week.'}</div>${L<dim*.7?`<div class="note warn">You logged ${L} of ${dim} days. More complete logging makes this report more accurate.</div>`:''}</div>`;
  return h;
 }
@@ -236,6 +238,70 @@ function fillForm(f){
 }
 const estimate=b=>fillForm(b.closest('form'));
 document.addEventListener('input',e=>{const f=e.target.form;if(e.target.name=='n'&&f&&f.dataset.f=='meal')fillForm(f)});
+// ---- target suggestions ----
+const CAND=[['chicken',100,'Grilled chicken breast (100 g)'],['egg white',132,'4 egg whites'],['egg',100,'2 boiled eggs'],['paneer',80,'Paneer (80 g)'],['greek yogurt',150,'Greek yogurt (150 g)'],['curd',200,'Curd (200 g)'],['whey',30,'1 scoop whey protein'],['fish',120,'Fish, grilled or curry (120 g)'],['dal',150,'Dal (1 cup, 150 g)'],['chana',100,'Boiled chana (100 g)'],['sprouts',100,'Sprouts salad (100 g)'],['veggie',150,'Mixed vegetables (150 g)'],['oat',40,'Oats (40 g)'],['apple',180,'1 apple'],['banana',118,'1 banana'],['almond',20,'Almonds (about 16)'],['rice',150,'Cooked rice (150 g)'],['roti',80,'2 rotis'],['sweet potato',150,'Sweet potato (150 g)'],['peanut butter',16,'Peanut butter (1 tbsp)'],['ghee',5,'Ghee (1 tsp)'],['milk',200,'Milk (200 ml)'],['rajma',100,'Rajma (100 g)']].map(([k,g,l])=>({l,v:FD.find(x=>x.k.includes(k)).v.map(x=>x*g/100)}));
+function sug(t,g,ttl){
+ const r={},out=[],used=[];KS.forEach(q=>r[q]=Math.max(0,g[q]-t[q]));
+ const sh=q=>r[q]/g[q]>.1;
+ for(let i=0;i<4&&r.k>=60;i++){
+  let best=null,bs=.04;
+  CAND.forEach(c=>{if(used.includes(c)||c.v[0]>r.k*1.15+30)return;const sc=KS.reduce((a,q,j)=>a+Math.min(c.v[j],r[q])/g[q],0);if(sc>bs){bs=sc;best=c}});
+  if(!best)break;used.push(best);out.push(best);KS.forEach((q,j)=>r[q]=Math.max(0,r[q]-best.v[j]));
+ }
+ let h=`<div class=mu style="margin-top:14px;color:var(--tx)"><b>💡 ${ttl}</b></div>`;
+ if(out.length){
+  h+=out.map(c=>`<div class=item><span>${c.l}</span><span class=mu style="text-align:right">+${n(c.v[0])} kcal · P ${n(c.v[1])} · Fib ${n(c.v[4])}</span></div>`).join('');
+  const left=KS.filter(q=>q!='k'&&sh(q)).map(q=>lab[q]+' '+n(r[q])+' g');
+  h+=left.length?`<div class="note warn">Still short after these: ${left.join(', ')}. Pick foods rich in these for your remaining meals.</div>`:'<div class="note ok">These additions would bring you very close to all your targets. 🎯</div>';
+ }else if(['p','c','f','x'].some(sh)||t.k>g.k*1.1){
+  h+=`<div class="note warn">${t.k>g.k*1.1?'Calories are already over target, so swap instead of adding:':'Calories are already covered, so swap instead of adding:'}</div>`;
+  if(sh('p'))h+='<div class=note>Protein: replace part of the rice or roti with chicken, egg whites, paneer, fish or dal.</div>';
+  if(sh('x'))h+='<div class=note>Fiber: choose brown rice or millets, and fill half your plate with vegetables or sprouts.</div>';
+  if(sh('c')&&r.c>0)h+='<div class=note>Carbs: swap fatty snacks for fruit, oats or sweet potato.</div>';
+  if(sh('f'))h+='<div class=note>Fat: use a little ghee, nuts or peanut butter in place of fried items.</div>';
+ }else h+='<p class=mu>🎉 Targets met. Nothing more to add.</p>';
+ return h;
+}
+// ---- suggestions to meet target ----
+const SG=`chicken|100|100 g chicken breast
+egg white|100|3 egg whites
+paneer|80|80 g paneer
+greek yogurt|150|150 g Greek yogurt
+whey|30|1 scoop whey protein
+dal|150|1 bowl dal (150 g)
+chana|100|100 g boiled chana
+rajma|100|100 g rajma
+fish|120|120 g grilled fish
+curd|200|1 cup curd (200 g)
+milk|250|1 glass milk (250 ml)
+oat|40|40 g oats
+brown rice|150|150 g brown rice
+roti|80|2 rotis
+banana|118|1 banana
+sweet potato|150|150 g sweet potato
+veggie|200|200 g mixed vegetables / salad
+sprouts|100|100 g sprouts
+apple|180|1 apple
+almond|20|20 g almonds
+peanut butter|16|1 tbsp peanut butter
+ghee|5|1 tsp ghee`.split('\n').map(l=>{const a=l.split('|'),f=FD.find(x=>x.k.includes(a[0]));return{l:a[2],v:f.v.map(x=>x*a[1]/100)}});
+function sgHtml(t,g){
+ const R=KS.map(q=>g[q]-t[q]),R0=R.slice(),W=[.5,2.2,1,1,1],used=[];
+ let h=`<div style="margin-top:14px;border-top:1px solid var(--bd);padding-top:12px"><b>🎯 How to meet today’s target</b>`;
+ if(t.k>g.k*1.1)return h+`<div class="note warn">You’re already ${n(t.k-g.k)} kcal over target. Keep the rest of the day light: vegetables, salad, clear soup, and skip extra snacks or sweets.</div></div>`;
+ for(let i=0;i<8;i++){
+  let best=null,bs=.03;
+  SG.forEach(s=>{if(used.includes(s)||s.v[0]>Math.max(R[0],0)+40)return;
+   const sc=s.v.reduce((a,x,j)=>a+W[j]*Math.min(x,Math.max(R[j],0))/g[KS[j]],0);if(sc>bs){bs=sc;best=s}});
+  if(!best)break;used.push(best);best.v.forEach((x,j)=>R[j]-=x);
+ }
+ if(!used.length)return h+`<div class="note ok">You’re at or very close to all your targets. 👏</div></div>`;
+ const L=R0.map(x=>n(Math.max(0,x)));
+ h+=`<div class=mu style="margin:4px 0 6px">Still needed: ${L[0]} kcal · ${L[1]} g protein · ${L[2]} g carbs · ${L[3]} g fat · ${L[4]} g fiber</div><div class=mu>You could add:</div>`;
+ used.forEach(s=>h+=`<div class=item><div><b>${s.l}</b><div class=mu>${n(s.v[0])} kcal · P ${n(s.v[1])} · C ${n(s.v[2])} · F ${n(s.v[3])} · Fib ${n(s.v[4])}</div></div></div>`);
+ const T2=KS.map((q,i)=>t[q]+used.reduce((a,s)=>a+s.v[i],0));
+ return h+`<div class="note ok">Adding all of these ≈ ${n(T2[0])}/${g.k} kcal · P ${n(T2[1])}/${g.p} g · C ${n(T2[2])}/${g.c} g · F ${n(T2[3])}/${g.f} g · Fib ${n(T2[4])}/${g.x} g. Spread them across your remaining meals and snacks. Swap with similar foods you prefer.</div></div>`;
+}
 // ---- shell ----
 const tabs=[['diary','📅','Diary'],['goal','🎯','Goal'],['rep','📈','Report']];
 function render(){
